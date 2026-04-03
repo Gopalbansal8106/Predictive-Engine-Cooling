@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Predictive Cooling System</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: #fff;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 20px;
+        }
+
+        .panel {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+        }
+
+        .panel h2 {
+            margin-bottom: 20px;
+            font-size: 1.4em;
+            border-bottom: 2px solid rgba(255,255,255,0.3);
+            padding-bottom: 10px;
+        }
+
+        .control-group {
+            margin-bottom: 25px;
+        }
+
+        .control-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            font-size: 0.95em;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 8px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 5px;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            background: #4CAF50;
+            cursor: pointer;
+            border-radius: 50%;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            background: #4CAF50;
+            cursor: pointer;
+            border-radius: 50%;
+            border: none;
+        }
+
+        input[type="number"] {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 6px;
+            background: rgba(255,255,255,0.1);
+            color: #fff;
+            font-size: 1em;
+        }
+
+        .value-display {
+            text-align: center;
+            font-size: 1.8em;
+            font-weight: bold;
+            margin: 10px 0;
+            padding: 15px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 8px;
+        }
+
+        .metric-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .metric {
+            background: rgba(0,0,0,0.2);
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .metric-label {
+            font-size: 0.85em;
+            opacity: 0.8;
+            margin-bottom: 5px;
+        }
+
+        .metric-value {
+            font-size: 1.5em;
+            font-weight: bold;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 350px;
+            margin-top: 20px;
+        }
+
+        .status {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 8px;
+            animation: pulse 2s infinite;
+        }
+
+        .status.active {
+            background: #4CAF50;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        button {
+            padding: 10px 20px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1em;
+            width: 100%;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            background: #45a049;
+        }
+
+        .alert {
+            padding: 12px;
+            background: rgba(255, 193, 7, 0.2);
+            border-left: 4px solid #FFC107;
+            border-radius: 4px;
+            margin-top: 15px;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>
+            <span class="status active"></span>
+            Predictive Engine Cooling System
+        </h1>
+
+        <div class="dashboard">
+            <!-- Left Panel: Controls -->
+            <div class="panel">
+                <h2>System Controls</h2>
+
+                <!-- Heater PWM Control -->
+                <div class="control-group">
+                    <label for="heater-slider">Heater PWM (Engine Load)</label>
+                    <input type="range" id="heater-slider" min="0" max="255" value="0">
+                    <div class="value-display" id="heater-value">0</div>
+                </div>
+
+                <!-- Target Temperature -->
+                <div class="control-group">
+                    <label for="target-temp">Target Temperature (°C)</label>
+                    <input type="number" id="target-temp" value="45" min="20" max="80" step="0.5">
+                    <button onclick="updateTarget()">Set Target</button>
+                </div>
+
+                <!-- Current Pump PWM (Display Only) -->
+                <div class="control-group">
+                    <label>Current Pump PWM</label>
+                    <div class="value-display" id="pump-value">128</div>
+                    <div class="alert">
+                        ⚙️ Pump is automatically controlled by the AI system
+                    </div>
+                </div>
+
+                <!-- Live Metrics -->
+                <h2 style="margin-top: 30px;">Live Readings</h2>
+                <div class="metric-grid">
+                    <div class="metric">
+                        <div class="metric-label">Coolant Out</div>
+                        <div class="metric-value" id="t-out">--°C</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-label">Predicted</div>
+                        <div class="metric-value" id="t-pred">--°C</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-label">Block Temp</div>
+                        <div class="metric-value" id="t-block">--°C</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-label">Flow Rate</div>
+                        <div class="metric-value" id="flow">--L/min</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel: Charts -->
+            <div class="panel">
+                <h2>Temperature & Flow Trends</h2>
+                <div class="chart-container">
+                    <canvas id="tempChart"></canvas>
+                </div>
+
+                <h2 style="margin-top: 30px;">Flow Rate History</h2>
+                <div class="chart-container">
+                    <canvas id="flowChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ═══════════════════════════════════════════════════════
+        // Chart Configuration
+        // ═══════════════════════════════════════════════════════
+
+        const chartConfig = {
+            type: 'line',
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: { color: '#fff' }
+                    }
+                },
+                scales: {
+                    x: {
+                        ticks: { color: '#fff' },
+                        grid: { color: 'rgba(255,255,255,0.1)' }
+                    },
+                    y: {
+                        ticks: { color: '#fff' },
+                        grid: { color: 'rgba(255,255,255,0.1)' }
+                    }
+                },
+                animation: { duration: 500 }
+            }
+        };
+
+        // Temperature Chart
+        const tempChart = new Chart(document.getElementById('tempChart'), {
+            ...chartConfig,
+            data: {
+                labels: [],
+                datasets: [
+                    {
+                        label: 'Actual T_out (°C)',
+                        data: [],
+                        borderColor: '#FF6384',
+                        backgroundColor: 'rgba(255, 99, 132, 0.1)',
+                        tension: 0.4
+                    },
+                    {
+                        label: 'Predicted T_out (°C)',
+                        data: [],
+                        borderColor: '#36A2EB',
+                        backgroundColor: 'rgba(54, 162, 235, 0.1)',
+                        borderDash: [5, 5],
+                        tension: 0.4
+                    }
+                ]
+            }
+        });
+
+        // Flow Chart
+        const flowChart = new Chart(document.getElementById('flowChart'), {
+            ...chartConfig,
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Flow Rate (L/min)',
+                    data: [],
+                    borderColor: '#4BC0C0',
+                    backgroundColor: 'rgba(75, 192, 192, 0.1)',
+                    tension: 0.4,
+                    fill: true
+                }]
+            }
+        });
+
+        // ═══════════════════════════════════════════════════════
+        // UI Event Handlers
+        // ═══════════════════════════════════════════════════════
+
+        const heaterSlider = document.getElementById('heater-slider');
+        const heaterValue = document.getElementById('heater-value');
+
+        heaterSlider.addEventListener('input', function() {
+            heaterValue.textContent = this.value;
+        });
+
+        heaterSlider.addEventListener('change', function() {
+            fetch('/set_heater', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ pwm: parseInt(this.value) })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (!data.success) console.error('Failed to update heater');
+            })
+            .catch(error => console.error('Error:', error));
+        });
+
+        function updateTarget() {
+            const temp = parseFloat(document.getElementById('target-temp').value);
+            
+            fetch('/set_target', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ temp: temp })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert(`Target temperature set to ${data.target_temp}°C`);
+                }
+            })
+            .catch(error => console.error('Error:', error));
+        }
+
+        // ═══════════════════════════════════════════════════════
+        // Data Update Loop
+        // ═══════════════════════════════════════════════════════
+
+        const MAX_DATA_POINTS = 50;
+
+        function updateDashboard() {
+            fetch('/latest')
+                .then(response => response.json())
+                .then(result => {
+                    if (!result.success) return;
+                    
+                    const data = result.data;
+                    
+                    // Update live metrics
+                    document.getElementById('t-out').textContent = `${data.T_out.toFixed(1)}°C`;
+                    document.getElementById('t-pred').textContent = `${data.predicted_T_out.toFixed(1)}°C`;
+                    document.getElementById('t-block').textContent = `${data.T_block.toFixed(1)}°C`;
+                    document.getElementById('flow').textContent = `${data.flow.toFixed(1)}L/min`;
+                    document.getElementById('pump-value').textContent = data.pump_pwm;
+                    
+                    // Update charts
+                    const timestamp = new Date(data.timestamp * 1000).toLocaleTimeString();
+                    
+                    // Temperature chart
+                    tempChart.data.labels.push(timestamp);
+                    tempChart.data.datasets[0].data.push(data.T_out);
+                    tempChart.data.datasets[1].data.push(data.predicted_T_out);
+                    
+                    // Flow chart
+                    flowChart.data.labels.push(timestamp);
+                    flowChart.data.datasets[0].data.push(data.flow);
+                    
+                    // Keep only recent data points
+                    if (tempChart.data.labels.length > MAX_DATA_POINTS) {
+                        tempChart.data.labels.shift();
+                        tempChart.data.datasets.forEach(ds => ds.data.shift());
+                        flowChart.data.labels.shift();
+                        flowChart.data.datasets[0].data.shift();
+                    }
+                    
+                    tempChart.update('none');
+                    flowChart.update('none');
+                })
+                .catch(error => console.error('Error fetching data:', error));
+        }
+
+        // Update every 2 seconds
+        setInterval(updateDashboard, 4000);
+        updateDashboard(); // Initial call
+    </script>
+</body>
+</html>
